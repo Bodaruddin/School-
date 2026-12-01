@@ -62,7 +62,13 @@ jobs:
           set -euo pipefail
           if [ -f "./debug.keystore" ]; then
             echo "Temporary debug keystore already exists."
-          else
+          elif [ -f "./debug.keystore.base64" ] && [ -s "./debug.keystore.base64" ]; then
+            tr -d '\r\n' < ./debug.keystore.base64 | base64 -d > ./debug.keystore 2>/dev/null || rm -f ./debug.keystore
+            if [ -f "./debug.keystore" ] && [ -s "./debug.keystore" ]; then
+              echo "Restored temporary debug keystore from debug.keystore.base64."
+            fi
+          fi
+          if [ ! -f "./debug.keystore" ] || [ ! -s "./debug.keystore" ]; then
             KEYTOOL_BIN="${JAVA_HOME}/bin/keytool"
             if [ ! -x "$KEYTOOL_BIN" ]; then
               echo "::error::keytool executable not found at ${KEYTOOL_BIN}."
