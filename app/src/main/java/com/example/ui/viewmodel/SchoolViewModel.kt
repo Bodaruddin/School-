@@ -65,7 +65,8 @@ data class SchoolAppState(
     val notifications: List<NotificationEntity> = emptyList(),
     val birthdayCards: List<BirthdayCardEntity> = emptyList(),
     val auditLogs: List<AuditLogEntity> = emptyList(),
-    val syncOperations: List<SyncOperationEntity> = emptyList()
+    val syncOperations: List<SyncOperationEntity> = emptyList(),
+    val managedClasses: List<String> = DEFAULT_MANAGED_CLASSES
 ) {
     val isEffectivelyOnline: Boolean get() = isDeviceOnline && !offlineSimulation
     val pendingSyncCount: Int get() = syncOperations.count { it.status == SyncStatus.PENDING.name }
@@ -194,7 +195,10 @@ class SchoolViewModel @JvmOverloads constructor(
             notifications = d.notifications,
             birthdayCards = d.birthdayCards,
             auditLogs = d.auditLogs,
-            syncOperations = d.syncOperations
+            syncOperations = d.syncOperations,
+            managedClasses = a.prefs.managedClassesCsv?.let { raw ->
+                raw.split("|").map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            } ?: (DEFAULT_MANAGED_CLASSES + a.students.map { it.className.trim() }).filter { it.isNotBlank() }.distinct()
         )
     }.stateIn(
         scope = viewModelScope,
@@ -331,6 +335,52 @@ class SchoolViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             repository.transferStudent(student, newClass, newSection, state.currentUser?.fullName ?: "Admin", state.currentRole?.name ?: "ADMIN", state.isEffectivelyOnline)
             _snackbarMessage.value = "Transferred ${student.fullName} to $newClass $newSection"
+        }
+    }
+
+    fun addManagedClass(className: String) {
+        val clean = className.trim()
+        if (clean.isBlank()) return
+        val current = uiState.value.managedClasses
+        if (current.any { it.equals(clean, ignoreCase = true) }) {
+            _snackbarMessage.value = "\"$clean\" already exists"
+            return
+        }
+        viewModelScope.launch {
+            repository.sessionPrefs.saveManagedClasses(current + clean)
+            _snackbarMessage.value = "Added class \"$clean\""
+        }
+    }
+
+    fun renameManagedClass(oldName: String, newName: String) {
+        val cleanNew = newName.trim()
+        if (cleanNew.isBlank() || cleanNew == oldName) return
+        val state = uiState.value
+        val updatedList = state.managedClasses.map { if (it == oldName) cleanNew else it }.distinct()
+        viewModelScope.launch {
+            repository.sessionPrefs.saveManagedClasses(updatedList)
+            val actor = state.currentUser?.fullName ?: "Admin"
+            val role = state.currentRole?.name ?: "ADMIN"
+            state.students.filter { it.className.equals(oldName, ignoreCase = true) }.forEach { stu ->
+                repository.saveStudent(stu.copy(className = cleanNew), actor, role, state.isEffectivelyOnline)
+            }
+            state.teachers.forEach { t ->
+                val classes = t.assignedClassesCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                if (classes.any { it.equals(oldName, ignoreCase = true) }) {
+                    val renamed = classes.map { if (it.equals(oldName, ignoreCase = true)) cleanNew else it }.distinct()
+                    repository.saveTeacher(t.copy(assignedClassesCsv = renamed.joinToString(", ")), actor, role, state.isEffectivelyOnline)
+                }
+            }
+            _snackbarMessage.value = "Renamed \"$oldName\" to \"$cleanNew\""
+        }
+    }
+
+    fun deleteManagedClass(className: String) {
+        val current = uiState.value.managedClasses
+        val updated = current.filterNot { it.equals(className, ignoreCase = true) }
+        viewModelScope.launch {
+            repository.sessionPrefs.saveManagedClasses(updated)
+            _snackbarMessage.value = "Removed \"$className\""
         }
     }
 
@@ -648,6 +698,11 @@ class SchoolViewModel @JvmOverloads constructor(
 
     fun clearSyncedHistory() = viewModelScope.launch { repository.clearSyncedHistory() }
 }
+
+private val DEFAULT_MANAGED_CLASSES = listOf(
+    "Class 1", "Class 2", "Class 3", "Class 4", "Class 5",
+    "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Nursery"
+)
 
 private fun SchoolRepository.studentsOrEmpty() = allStudents
 

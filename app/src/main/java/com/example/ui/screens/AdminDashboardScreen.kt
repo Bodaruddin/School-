@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Class
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FactCheck
@@ -58,7 +61,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -79,11 +85,14 @@ import com.example.ui.components.QuickActionSquareTile
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatKpiCard
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepNavy
 import com.example.ui.theme.LocalCampusColors
+import com.example.ui.theme.MintGlow
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.SecondaryBlue
+import com.example.ui.theme.SkyGlow
 import com.example.ui.viewmodel.SchoolAppState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -172,7 +181,14 @@ fun AdminDashboardScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Surface(shape = CircleShape, modifier = Modifier.size(42.dp), color = Color.White) {
+                        Surface(
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .shadow(6.dp, CircleShape, ambientColor = PrimaryPurple, spotColor = PrimaryPurple),
+                            color = Color.White,
+                            border = BorderStroke(1.5.dp, Color.White)
+                        ) {
                             if (!state.branding.logoUri.isNullOrBlank()) {
                                 AsyncImage(
                                     model = Uri.parse(state.branding.logoUri),
@@ -314,7 +330,7 @@ fun AdminDashboardScreen(
                             value = activeTeachers.size.toString(),
                             subtitle = "Active faculty",
                             icon = Icons.Filled.Groups,
-                            gradientColors = listOf(SecondaryBlue, Color(0xFF4783F5)),
+                            gradientColors = listOf(SecondaryBlue, SkyGlow),
                             onClick = { onNavigateRoute("teachers") },
                             modifier = Modifier.weight(1f)
                         )
@@ -325,7 +341,7 @@ fun AdminDashboardScreen(
                             value = "$${String.format(Locale.US, "%.0f", todaysFee)}",
                             subtitle = "Verified receipts",
                             icon = Icons.Filled.AttachMoney,
-                            gradientColors = listOf(Color(0xFF149868), campus.success),
+                            gradientColors = listOf(campus.success, MintGlow),
                             onClick = { onNavigateRoute("tab_finance") },
                             modifier = Modifier.weight(1f)
                         )
@@ -334,7 +350,7 @@ fun AdminDashboardScreen(
                             value = "$attendancePct%",
                             subtitle = "$presentCount present today",
                             icon = Icons.Filled.FactCheck,
-                            gradientColors = listOf(DeepNavy, Color(0xFF283C6E)),
+                            gradientColors = listOf(Color(0xFF1A2957), PrimaryPurple),
                             onClick = { onNavigateRoute("tab_attendance") },
                             modifier = Modifier.weight(1f)
                         )
@@ -349,24 +365,25 @@ fun AdminDashboardScreen(
                     val actions = listOf(
                         Triple("Add Student", Icons.Filled.PersonAdd, PrimaryPurple to "add_student"),
                         Triple("Add Teacher", Icons.Filled.Groups, SecondaryBlue to "add_teacher"),
-                        Triple("Teachers & Perms", Icons.Filled.Groups, RoyalPurple to "teachers"),
+                        Triple("Teachers", Icons.Filled.Groups, RoyalPurple to "teachers"),
+                        Triple("Class Management", Icons.Filled.Class, SkyGlow to "class_management"),
                         Triple("Collect Fee", Icons.Filled.AttachMoney, campus.success to "collect_fee"),
-                        Triple("Add Expense", Icons.Filled.ReceiptLong, campus.warning to "add_expense"),
-                        Triple("Finance Reports", Icons.Filled.Payments, SecondaryBlue to "finance_reports"),
-                        Triple("Attendance", Icons.Filled.Checklist, RoyalPurple to "tab_attendance"),
+                        Triple("Add Expense", Icons.Filled.ReceiptLong, ChampagneGold to "add_expense"),
+                        Triple("Finance Reports", Icons.Filled.Payments, SkyGlow to "finance_reports"),
+                        Triple("Attendance", Icons.Filled.Checklist, MintGlow to "tab_attendance"),
                         Triple("Create Exam", Icons.AutoMirrored.Filled.Assignment, SecondaryBlue to "exams"),
                         Triple("Results", Icons.Filled.FactCheck, PrimaryPurple to "results"),
                         Triple("Promotion", Icons.Filled.TrendingUp, campus.success to "promote"),
                         Triple("Alumni", Icons.Filled.School, RoyalPurple to "alumni"),
-                        Triple("Holidays", Icons.Filled.CalendarMonth, campus.danger to "holidays"),
-                        Triple("Messages", Icons.AutoMirrored.Filled.Chat, campus.success to "messages"),
+                        Triple("Holidays", Icons.Filled.CalendarMonth, ChampagneGold to "holidays"),
+                        Triple("Messages", Icons.AutoMirrored.Filled.Chat, SkyGlow to "messages"),
                         Triple("Birthdays", Icons.Filled.Cake, RoyalPurple to "birthdays"),
                         Triple("Branding", Icons.Filled.Palette, PrimaryPurple to "branding"),
-                        Triple("Sync & Audit", Icons.Filled.Settings, DeepNavy to "sync_audit"),
+                        Triple("Sync & Audit", Icons.Filled.Settings, Color(0xFF1F3066) to "sync_audit"),
                         Triple(
                             if (state.isDarkTheme) "Light Theme" else "Dark Theme",
                             if (state.isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                            PrimaryPurple to "toggle_theme"
+                            ChampagneGold to "toggle_theme"
                         ),
                         Triple("Sign Out", Icons.AutoMirrored.Filled.Logout, campus.danger to "logout")
                     )
@@ -431,10 +448,15 @@ fun AdminDashboardScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Box(
-                                    modifier = Modifier.size(36.dp).clip(CircleShape).background(RoyalPurple.copy(alpha = 0.14f)),
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .shadow(5.dp, CircleShape, ambientColor = RoyalPurple, spotColor = RoyalPurple)
+                                        .clip(CircleShape)
+                                        .background(Brush.linearGradient(listOf(lerp(RoyalPurple, Color.White, 0.28f), RoyalPurple)))
+                                        .border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Filled.Cake, contentDescription = null, tint = RoyalPurple, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Filled.Cake, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                                 }
                                 Column {
                                     Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = campus.textPrimary)
@@ -462,7 +484,17 @@ fun AdminDashboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(Icons.Filled.Event, contentDescription = null, tint = SecondaryBlue)
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .shadow(5.dp, RoundedCornerShape(12.dp), ambientColor = SecondaryBlue, spotColor = SecondaryBlue)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Brush.linearGradient(listOf(lerp(SecondaryBlue, Color.White, 0.28f), SecondaryBlue)))
+                                        .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.Event, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
                                 Column {
                                     Text(exam.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = campus.textPrimary)
                                     Text("${exam.startDate} • ${exam.classesCsv}", style = MaterialTheme.typography.bodySmall, color = campus.textSecondary)

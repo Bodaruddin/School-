@@ -5,6 +5,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,37 +24,37 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,24 +63,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.data.local.StudentEntity
 import com.example.data.model.AcademicGradeHelper
-import com.example.data.model.TeacherPermissionKey
 import com.example.data.model.UserRole
 import com.example.data.repository.SchoolRepository
 import com.example.ui.components.AvatarView
 import com.example.ui.components.CampusCard
+import com.example.ui.components.CampusFilterPill
+import com.example.ui.components.CampusFormSheet
+import com.example.ui.components.CampusLabeledField
+import com.example.ui.components.CampusPageHeader
+import com.example.ui.components.CampusPastelChip
+import com.example.ui.components.CampusSearchBar
+import com.example.ui.components.CampusSquareAvatar
+import com.example.ui.components.CampusSquareIconButton
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.PdfReadyDialog
 import com.example.ui.components.StatusPill
 import com.example.ui.components.SubScreenHeader
 import com.example.ui.theme.LocalCampusColors
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.SecondaryBlue
+import com.example.ui.theme.SkyGlow
 import com.example.ui.viewmodel.SchoolAppState
 import com.example.utils.PdfAndExportUtils
 import java.io.File
@@ -101,12 +119,12 @@ fun StudentsManagementScreen(
     val campus = LocalCampusColors.current
     var search by remember { mutableStateOf("") }
     var selectedClass by remember { mutableStateOf("All") }
-    var selectedSection by remember { mutableStateOf("All") }
     var activeTab by remember { mutableIntStateOf(0) } // 0 Active, 1 Inactive
     var editingStudent by remember(openAddImmediately) {
         mutableStateOf<StudentEntity?>(if (openAddImmediately) blankStudent(state.selectedSession) else null)
     }
     var selectedProfileStudent by remember { mutableStateOf<StudentEntity?>(null) }
+    var initialProfileTab by remember { mutableIntStateOf(0) }
     var transferTarget by remember { mutableStateOf<StudentEntity?>(null) }
     var generatedPdf by remember { mutableStateOf<Pair<String, File>?>(null) }
 
@@ -122,10 +140,21 @@ fun StudentsManagementScreen(
         StudentProfileDetailScreen(
             student = freshStudent,
             state = state,
+            initialTab = initialProfileTab,
             onBack = { selectedProfileStudent = null },
-            onEdit = { editingStudent = freshStudent },
+            onEdit = if (canManage) { { editingStudent = freshStudent } } else null,
             onPdfGenerated = { title, file -> generatedPdf = title to file }
         )
+        editingStudent?.let { stu ->
+            StudentFormDialog(
+                initial = stu,
+                onDismiss = { editingStudent = null },
+                onSave = { saved ->
+                    onSaveStudent(saved)
+                    editingStudent = null
+                }
+            )
+        }
         generatedPdf?.let { (title, file) ->
             PdfReadyDialog(title = title, file = file, onDismiss = { generatedPdf = null })
         }
@@ -138,100 +167,110 @@ fun StudentsManagementScreen(
         }
     }
     val classOptions = remember(nonGraduated) { listOf("All") + nonGraduated.map { it.className }.distinct().sorted() }
-    val sectionOptions = remember(nonGraduated) { listOf("All") + nonGraduated.map { it.section }.distinct().sorted() }
 
-    val filtered = remember(nonGraduated, search, selectedClass, selectedSection, activeTab) {
+    val filtered = remember(nonGraduated, search, selectedClass, activeTab) {
         nonGraduated.filter { stu ->
             val tabOk = if (activeTab == 0) stu.isActive else !stu.isActive
             val clsOk = selectedClass == "All" || stu.className == selectedClass
-            val secOk = selectedSection == "All" || stu.section == selectedSection
             val q = search.trim().lowercase()
-            val qOk = q.isEmpty() || stu.fullName.lowercase().contains(q) || stu.admissionNumber.lowercase().contains(q)
-            tabOk && clsOk && secOk && qOk
+            val qOk = q.isEmpty() || stu.fullName.lowercase().contains(q) ||
+                stu.admissionNumber.lowercase().contains(q) ||
+                stu.phone.lowercase().contains(q)
+            tabOk && clsOk && qOk
         }
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        floatingActionButton = {
-            if (canManage) {
-                FloatingActionButton(
-                    onClick = { editingStudent = blankStudent(state.selectedSession) },
-                    containerColor = PrimaryPurple,
-                    contentColor = Color.White,
-                    modifier = Modifier.testTag("add_student_fab")
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add Student")
+    Column(modifier = Modifier.fillMaxSize()) {
+        CampusPageHeader(
+            title = "Students",
+            trailing = {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (canManage) {
+                        IconButton(onClick = { csvLauncher.launch(arrayOf("text/*", "text/csv", "application/csv")) }) {
+                            Icon(Icons.Filled.UploadFile, contentDescription = "Import CSV", tint = Color.White)
+                        }
+                    }
+                    IconButton(onClick = {
+                        val csvFile = PdfAndExportUtils.exportStudentsCsv(context, filtered)
+                        PdfAndExportUtils.shareFile(context, csvFile, "text/csv", "Export Students CSV/Excel")
+                        onShowMessage("Exported ${filtered.size} students to CSV")
+                    }) {
+                        Icon(Icons.Filled.Download, contentDescription = "Export CSV", tint = Color.White)
+                    }
                 }
             }
-        }
-    ) { innerPadding ->
+        )
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Search + Promote/Layers + Add Button Row (Matching Screenshot)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("Students Directory", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = campus.textPrimary)
-                        Text("${filtered.size} shown • ${nonGraduated.size} total enrolled", style = MaterialTheme.typography.bodySmall, color = campus.textSecondary)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (canManage) {
-                            IconButton(onClick = { csvLauncher.launch(arrayOf("text/*", "text/csv", "application/csv")) }) {
-                                Icon(Icons.Filled.UploadFile, contentDescription = "Import CSV", tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        IconButton(onClick = {
-                            val csvFile = PdfAndExportUtils.exportStudentsCsv(context, filtered)
-                            PdfAndExportUtils.shareFile(context, csvFile, "text/csv", "Export Students CSV/Excel")
-                            onShowMessage("Exported ${filtered.size} students to CSV")
-                        }) {
-                            Icon(Icons.Filled.Download, contentDescription = "Export CSV", tint = campus.success)
-                        }
+                    CampusSearchBar(
+                        query = search,
+                        onQueryChange = { search = it },
+                        placeholder = "Search students...",
+                        modifier = Modifier.weight(1f).testTag("student_search_input")
+                    )
+                    if (canManage) {
+                        CampusSquareIconButton(
+                            icon = Icons.Filled.Layers,
+                            contentDescription = "Promote Students",
+                            onClick = onOpenPromote
+                        )
+                        CampusSquareIconButton(
+                            icon = Icons.Filled.Add,
+                            contentDescription = "Add Student",
+                            isPrimary = true,
+                            onClick = { editingStudent = blankStudent(state.selectedSession) },
+                            modifier = Modifier.testTag("add_student_fab")
+                        )
                     }
                 }
             }
 
+            // Class Filter Pills + Student Count & Active/Inactive Switch
             item {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    placeholder = { Text("Search name or admission number...") },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("student_search_input")
-                )
-            }
-
-            item {
-                TabRow(selectedTabIndex = activeTab, containerColor = Color.Transparent) {
-                    Tab(selected = activeTab == 0, onClick = { activeTab = 0 }, text = { Text("Active (${nonGraduated.count { it.isActive }})") })
-                    Tab(selected = activeTab == 1, onClick = { activeTab = 1 }, text = { Text("Inactive (${nonGraduated.count { !it.isActive }})") })
-                }
-            }
-
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(classOptions) { cls ->
-                        FilterChip(
-                            selected = selectedClass == cls,
-                            onClick = { selectedClass = cls },
-                            label = { Text(cls) }
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(classOptions) { cls ->
+                            CampusFilterPill(
+                                label = cls,
+                                selected = selectedClass == cls,
+                                onClick = { selectedClass = cls }
+                            )
+                        }
                     }
-                    items(sectionOptions.filter { it != "All" }) { sec ->
-                        FilterChip(
-                            selected = selectedSection == sec,
-                            onClick = { selectedSection = if (selectedSection == sec) "All" else sec },
-                            label = { Text("Sec $sec") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${filtered.size} students",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = campus.textSecondary,
+                            fontWeight = FontWeight.Medium
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CampusFilterPill(
+                                label = "Active (${nonGraduated.count { it.isActive }})",
+                                selected = activeTab == 0,
+                                onClick = { activeTab = 0 }
+                            )
+                            CampusFilterPill(
+                                label = "Inactive (${nonGraduated.count { !it.isActive }})",
+                                selected = activeTab == 1,
+                                onClick = { activeTab = 1 }
+                            )
+                        }
                     }
                 }
             }
@@ -247,71 +286,203 @@ fun StudentsManagementScreen(
                 }
             } else {
                 items(filtered, key = { it.id }) { student ->
+                    val studentFees = remember(state.feePayments, student.id) {
+                        state.feePayments.filter { it.studentId == student.id }
+                    }
+                    val totalPayable = studentFees.sumOf { (it.totalAmount - it.discountAmount).coerceAtLeast(0.0) }
+                    val totalPaid = studentFees.sumOf { it.paidAmount }
+                    val totalDue = studentFees.sumOf { it.dueAmount }
                     var menuOpen by remember { mutableStateOf(false) }
-                    CampusCard(onClick = { selectedProfileStudent = student }) {
+
+                    CampusCard(
+                        onClick = {
+                            initialProfileTab = 0
+                            selectedProfileStudent = student
+                        },
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
+                        // Top Row: Square Avatar + Name/Class/Admission + Compact Action Icons
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            AvatarView(name = student.fullName, photoUri = student.photoUri, size = 50.dp)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(student.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = campus.textPrimary)
-                                Text("${student.admissionNumber} • ${student.className} - ${student.section}", style = MaterialTheme.typography.bodySmall, color = campus.textSecondary)
-                                Text("Roll No: ${student.rollNumber}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            }
-                            StatusPill(
-                                text = if (student.isActive) "Active" else "Inactive",
-                                color = if (student.isActive) campus.success else campus.danger
+                            CampusSquareAvatar(
+                                name = student.fullName,
+                                photoUri = student.photoUri,
+                                size = 48.dp,
+                                tintColor = Color(0xFF143B96)
                             )
-                            Box {
-                                IconButton(onClick = { menuOpen = true }) {
-                                    Icon(Icons.Filled.MoreVert, contentDescription = "Actions")
-                                }
-                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                    DropdownMenuItem(text = { Text("View Full Profile") }, onClick = { menuOpen = false; selectedProfileStudent = student })
-                                    if (canManage) {
-                                        DropdownMenuItem(text = { Text("Edit Student") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menuOpen = false; editingStudent = student })
-                                        DropdownMenuItem(text = { Text(if (student.isActive) "Deactivate" else "Activate") }, onClick = { menuOpen = false; onToggleActive(student) })
-                                        DropdownMenuItem(text = { Text("Transfer Class/Sec") }, leadingIcon = { Icon(Icons.Filled.SwapHoriz, null) }, onClick = { menuOpen = false; transferTarget = student })
-                                        DropdownMenuItem(text = { Text("Promote Students") }, onClick = { menuOpen = false; onOpenPromote() })
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = student.fullName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = campus.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${student.className} • ${student.section} • Roll: ${student.rollNumber}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = campus.textSecondary
+                                )
+                                Text(
+                                    text = "Adm: ${student.admissionNumber}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (campus.isDark) SkyGlow else Color(0xFF143B96),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                // Attendance / Schedule Icon
+                                SmallTintedActionButton(
+                                    icon = Icons.Filled.CalendarMonth,
+                                    contentDescription = "Attendance",
+                                    tint = Color(0xFF0EA5E9),
+                                    onClick = {
+                                        initialProfileTab = 1
+                                        selectedProfileStudent = student
                                     }
-                                    DropdownMenuItem(
-                                        text = { Text("Generate ID Card PDF") },
-                                        leadingIcon = { Icon(Icons.Filled.Badge, null) },
-                                        onClick = {
-                                            menuOpen = false
-                                            val file = PdfAndExportUtils.generateIdCardPdf(
-                                                context, state.branding, "Student Identity Card",
-                                                student.fullName, student.admissionNumber,
-                                                "Class: ${student.className} - ${student.section}",
-                                                "Roll No: ${student.rollNumber} | Blood: ${student.bloodGroup}",
-                                                student.parentPhone.ifBlank { student.phone }
-                                            )
-                                            generatedPdf = "Student ID Card" to file
-                                        }
+                                )
+                                if (canManage) {
+                                    SmallTintedActionButton(
+                                        icon = Icons.Filled.Edit,
+                                        contentDescription = "Edit Student",
+                                        tint = Color(0xFF4F5D75),
+                                        onClick = { editingStudent = student }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text("Generate Admit Card PDF") },
-                                        leadingIcon = { Icon(Icons.Filled.PictureAsPdf, null) },
-                                        onClick = {
-                                            menuOpen = false
-                                            val exam = state.exams.firstOrNull()
-                                            if (exam != null) {
-                                                val file = PdfAndExportUtils.generateAdmitCardPdf(context, state.branding, exam, student, state.examSubjects.filter { it.examId == exam.id })
-                                                generatedPdf = "Admit Card" to file
-                                            } else onShowMessage("No exam scheduled yet.")
-                                        }
+                                }
+                                Box {
+                                    SmallTintedActionButton(
+                                        icon = if (state.currentRole == UserRole.ADMIN && !canManage) Icons.Filled.MoreVert else Icons.Filled.Delete,
+                                        contentDescription = "More or Delete",
+                                        tint = campus.danger,
+                                        onClick = { menuOpen = true }
                                     )
-                                    if (state.currentRole == UserRole.ADMIN) {
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                         DropdownMenuItem(
-                                            text = { Text("Delete Student", color = campus.danger) },
-                                            leadingIcon = { Icon(Icons.Filled.Delete, null, tint = campus.danger) },
-                                            onClick = { menuOpen = false; onDeleteStudent(student) }
+                                            text = { Text("View Full Profile") },
+                                            onClick = {
+                                                menuOpen = false
+                                                initialProfileTab = 0
+                                                selectedProfileStudent = student
+                                            }
                                         )
+                                        if (canManage) {
+                                            DropdownMenuItem(
+                                                text = { Text("Edit Student") },
+                                                leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                                                onClick = { menuOpen = false; editingStudent = student }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(if (student.isActive) "Deactivate" else "Activate") },
+                                                onClick = { menuOpen = false; onToggleActive(student) }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Transfer Class/Sec") },
+                                                leadingIcon = { Icon(Icons.Filled.SwapHoriz, null) },
+                                                onClick = { menuOpen = false; transferTarget = student }
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = { Text("ID Card PDF") },
+                                            leadingIcon = { Icon(Icons.Filled.Badge, null) },
+                                            onClick = {
+                                                menuOpen = false
+                                                val file = PdfAndExportUtils.generateIdCardPdf(
+                                                    context, state.branding, "Student Identity Card",
+                                                    student.fullName, student.admissionNumber,
+                                                    "Class: ${student.className} - ${student.section}",
+                                                    "Roll No: ${student.rollNumber} | Blood: ${student.bloodGroup}",
+                                                    student.parentPhone.ifBlank { student.phone }
+                                                )
+                                                generatedPdf = "Student ID Card" to file
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Admit Card PDF") },
+                                            leadingIcon = { Icon(Icons.Filled.PictureAsPdf, null) },
+                                            onClick = {
+                                                menuOpen = false
+                                                val exam = state.exams.firstOrNull()
+                                                if (exam != null) {
+                                                    val file = PdfAndExportUtils.generateAdmitCardPdf(
+                                                        context, state.branding, exam, student,
+                                                        state.examSubjects.filter { it.examId == exam.id }
+                                                    )
+                                                    generatedPdf = "Admit Card" to file
+                                                } else onShowMessage("No exam scheduled yet.")
+                                            }
+                                        )
+                                        if (state.currentRole == UserRole.ADMIN) {
+                                            DropdownMenuItem(
+                                                text = { Text("Delete Student", color = campus.danger) },
+                                                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = campus.danger) },
+                                                onClick = { menuOpen = false; onDeleteStudent(student) }
+                                            )
+                                        }
                                     }
                                 }
                             }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = campus.cardBorder.copy(alpha = 0.55f))
+                        Spacer(Modifier.height(8.dp))
+
+                        // Guardian & Mobile Metadata
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Guardian:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = campus.textPrimary)
+                                Text(student.parentName.ifBlank { "—" }, style = MaterialTheme.typography.bodySmall, color = campus.textSecondary)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Mobile:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = campus.textPrimary)
+                                Text(student.phone.ifBlank { student.parentPhone }.ifBlank { "—" }, style = MaterialTheme.typography.bodySmall, color = campus.textSecondary)
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = campus.cardBorder.copy(alpha = 0.55f))
+                        Spacer(Modifier.height(10.dp))
+
+                        // Bottom Financial Strip: PAYABLE / PAID / BALANCE + Status Pill
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                                FeeSummaryStat(
+                                    label = "PAYABLE",
+                                    amount = "$${String.format(Locale.US, "%.0f", totalPayable)}",
+                                    valueColor = campus.textPrimary
+                                )
+                                FeeSummaryStat(
+                                    label = "PAID",
+                                    amount = "$${String.format(Locale.US, "%.0f", totalPaid)}",
+                                    valueColor = campus.success
+                                )
+                                FeeSummaryStat(
+                                    label = "BALANCE",
+                                    amount = "$${String.format(Locale.US, "%.0f", totalDue)}",
+                                    valueColor = if (totalDue > 0) campus.danger else campus.textPrimary
+                                )
+                            }
+                            CampusPastelChip(
+                                text = when {
+                                    !student.isActive -> "Inactive"
+                                    totalDue > 0 -> "Pending"
+                                    totalPayable > 0 -> "Paid"
+                                    else -> "Active"
+                                },
+                                color = when {
+                                    !student.isActive -> campus.warning
+                                    totalDue > 0 -> campus.danger
+                                    else -> campus.success
+                                }
+                            )
                         }
                     }
                 }
@@ -356,16 +527,63 @@ fun StudentsManagementScreen(
 }
 
 @Composable
+private fun SmallTintedActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    val campus = LocalCampusColors.current
+    Surface(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = tint.copy(alpha = if (campus.isDark) 0.22f else 0.12f),
+        border = BorderStroke(0.8.dp, tint.copy(alpha = 0.24f))
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun FeeSummaryStat(
+    label: String,
+    amount: String,
+    valueColor: Color
+) {
+    val campus = LocalCampusColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = campus.textSecondary,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = amount,
+            style = MaterialTheme.typography.titleSmall,
+            color = valueColor,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
 fun StudentProfileDetailScreen(
     student: StudentEntity,
     state: SchoolAppState,
+    initialTab: Int = 0,
     onBack: () -> Unit,
     onEdit: (() -> Unit)? = null,
     onPdfGenerated: (String, File) -> Unit
 ) {
     val context = LocalContext.current
     val campus = LocalCampusColors.current
-    var tab by remember { mutableIntStateOf(0) } // 0 Info, 1 Attendance, 2 Fees, 3 Results, 4 Docs
+    var tab by remember(initialTab) { mutableIntStateOf(initialTab) } // 0 Info, 1 Attendance, 2 Fees, 3 Results, 4 Docs
 
     val studentAtt = remember(state.studentAttendance, student.id) { state.studentAttendance.filter { it.studentId == student.id } }
     val studentFees = remember(state.feePayments, student.id) { state.feePayments.filter { it.studentId == student.id } }
@@ -378,7 +596,9 @@ fun StudentProfileDetailScreen(
             onBack = onBack,
             trailing = {
                 if (onEdit != null) {
-                    IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
+                    IconButton(onClick = onEdit) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = Color.White)
+                    }
                 }
             }
         )
@@ -560,6 +780,7 @@ private fun StudentFormDialog(
     onDismiss: () -> Unit,
     onSave: (StudentEntity) -> Unit
 ) {
+    val campus = LocalCampusColors.current
     var fullName by remember { mutableStateOf(initial.fullName) }
     var admissionNo by remember { mutableStateOf(initial.admissionNumber) }
     var className by remember { mutableStateOf(initial.className) }
@@ -578,66 +799,168 @@ private fun StudentFormDialog(
         uri?.let { photoUri = it.toString() }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial.id.isBlank()) "Add Student" else "Edit Student", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+    CampusFormSheet(
+        title = if (initial.id.isBlank()) "Add Student" else "Edit Student",
+        saveLabel = if (initial.id.isBlank()) "Save Student" else "Save Changes",
+        onDismiss = onDismiss,
+        onSave = {
+            onSave(
+                initial.copy(
+                    fullName = fullName.trim(),
+                    admissionNumber = admissionNo.trim(),
+                    className = className.trim().ifBlank { "Class 10" },
+                    section = section.trim().ifBlank { "A" },
+                    rollNumber = rollText.toIntOrNull() ?: 1,
+                    dateOfBirth = dob.trim().ifBlank { "2011-01-01" },
+                    gender = gender.trim().ifBlank { "Other" },
+                    phone = phone.trim(),
+                    email = email.trim(),
+                    parentName = parentName.trim(),
+                    parentPhone = parentPhone.trim(),
+                    address = address.trim(),
+                    photoUri = photoUri
+                )
+            )
+        }
+    ) {
+        // Centered Circular Photo Uploader (Matching Add Student Screenshot)
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(CircleShape)
+                    .background(if (campus.isDark) Color(0xFF17254D) else Color(0xFFEEF3FD))
+                    .border(1.2.dp, if (campus.isDark) SkyGlow.copy(alpha = 0.35f) else Color(0xFFDCE5F7), CircleShape)
+                    .clickable {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AvatarView(name = fullName.ifBlank { "New" }, photoUri = photoUri, size = 48.dp)
-                    OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                        Icon(Icons.Filled.PhotoCamera, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Pick Photo")
+                if (!photoUri.isNullOrBlank()) {
+                    AsyncImage(
+                        model = Uri.parse(photoUri),
+                        contentDescription = "Student photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.PhotoCamera,
+                            contentDescription = "Upload Photo",
+                            tint = if (campus.isDark) SkyGlow else Color(0xFF0C2A78),
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Text(
+                            text = "Upload Photo",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (campus.isDark) SkyGlow else Color(0xFF0C2A78),
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
-                OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name *") }, singleLine = true)
-                OutlinedTextField(value = admissionNo, onValueChange = { admissionNo = it }, label = { Text("Admission No *") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = className, onValueChange = { className = it }, label = { Text("Class") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = section, onValueChange = { section = it }, label = { Text("Sec") }, singleLine = true, modifier = Modifier.weight(0.6f))
-                    OutlinedTextField(value = rollText, onValueChange = { rollText = it.filter { c -> c.isDigit() } }, label = { Text("Roll") }, singleLine = true, modifier = Modifier.weight(0.6f))
-                }
-                OutlinedTextField(value = dob, onValueChange = { dob = it }, label = { Text("DOB (yyyy-MM-dd)") }, singleLine = true)
-                OutlinedTextField(value = gender, onValueChange = { gender = it }, label = { Text("Gender") }, singleLine = true)
-                OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone") }, singleLine = true)
-                OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true)
-                OutlinedTextField(value = parentName, onValueChange = { parentName = it }, label = { Text("Parent Name") }, singleLine = true)
-                OutlinedTextField(value = parentPhone, onValueChange = { parentPhone = it }, label = { Text("Parent Phone") }, singleLine = true)
-                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Address") })
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                onSave(
-                    initial.copy(
-                        fullName = fullName.trim(),
-                        admissionNumber = admissionNo.trim(),
-                        className = className.trim().ifBlank { "Class 10" },
-                        section = section.trim().ifBlank { "A" },
-                        rollNumber = rollText.toIntOrNull() ?: 1,
-                        dateOfBirth = dob.trim().ifBlank { "2011-01-01" },
-                        gender = gender.trim().ifBlank { "Other" },
-                        phone = phone.trim(),
-                        email = email.trim(),
-                        parentName = parentName.trim(),
-                        parentPhone = parentPhone.trim(),
-                        address = address.trim(),
-                        photoUri = photoUri
-                    )
-                )
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+        }
+
+        CampusLabeledField(
+            label = "Admission No (auto-generated)",
+            value = admissionNo,
+            onValueChange = { admissionNo = it },
+            placeholder = "ADM2026001",
+            leadingPrefix = "#"
+        )
+        CampusLabeledField(
+            label = "Student Name *",
+            value = fullName,
+            onValueChange = { fullName = it },
+            placeholder = "Full name"
+        )
+        CampusLabeledField(
+            label = "Father's / Guardian Name *",
+            value = parentName,
+            onValueChange = { parentName = it },
+            placeholder = "Father's full name"
+        )
+        CampusLabeledField(
+            label = "Mobile Number",
+            value = phone,
+            onValueChange = { phone = it },
+            placeholder = "10-digit number",
+            keyboardType = KeyboardType.Phone
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CampusLabeledField(
+                label = "Class *",
+                value = className,
+                onValueChange = { className = it },
+                placeholder = "Class 10",
+                modifier = Modifier.weight(1.2f)
+            )
+            CampusLabeledField(
+                label = "Section",
+                value = section,
+                onValueChange = { section = it },
+                placeholder = "A",
+                modifier = Modifier.weight(0.7f)
+            )
+            CampusLabeledField(
+                label = "Roll Number *",
+                value = rollText,
+                onValueChange = { rollText = it.filter { c -> c.isDigit() } },
+                placeholder = "1",
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(0.8f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CampusLabeledField(
+                label = "DOB (yyyy-MM-dd)",
+                value = dob,
+                onValueChange = { dob = it },
+                placeholder = "2011-05-14",
+                modifier = Modifier.weight(1f)
+            )
+            CampusLabeledField(
+                label = "Gender",
+                value = gender,
+                onValueChange = { gender = it },
+                placeholder = "Female",
+                modifier = Modifier.weight(0.8f)
+            )
+        }
+        CampusLabeledField(
+            label = "Guardian Mobile",
+            value = parentPhone,
+            onValueChange = { parentPhone = it },
+            placeholder = "Parent phone number",
+            keyboardType = KeyboardType.Phone
+        )
+        CampusLabeledField(
+            label = "Email",
+            value = email,
+            onValueChange = { email = it },
+            placeholder = "student@school.edu",
+            keyboardType = KeyboardType.Email
+        )
+        CampusLabeledField(
+            label = "Address",
+            value = address,
+            onValueChange = { address = it },
+            placeholder = "Residential address",
+            singleLine = false
+        )
+    }
 }
 
 private fun blankStudent(session: String) = StudentEntity(
     id = "",
-    admissionNumber = "ADM-${(202600..202699).random()}",
+    admissionNumber = "ADM${(20260001..20260999).random()}",
     rollNumber = 1,
     fullName = "",
     className = "Class 10",

@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.AcademicGradeHelper
 import com.example.ui.components.AvatarView
 import com.example.ui.components.CampusCard
+import com.example.ui.components.ClayPillButton
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.NotificationBellButton
 import com.example.ui.components.OnlineOfflinePill
@@ -60,11 +61,14 @@ import com.example.ui.components.QuickActionSquareTile
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatKpiCard
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepNavy
 import com.example.ui.theme.LocalCampusColors
+import com.example.ui.theme.MintGlow
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.SecondaryBlue
+import com.example.ui.theme.SkyGlow
 import com.example.ui.viewmodel.SchoolAppState
 import com.example.utils.PdfAndExportUtils
 import java.io.File
@@ -129,7 +133,7 @@ fun StudentDashboardScreen(
                         value = "$attPct%",
                         subtitle = "${myAtt.size} school days",
                         icon = Icons.Filled.FactCheck,
-                        gradientColors = listOf(campus.success, Color(0xFF14855B)),
+                        gradientColors = listOf(campus.success, MintGlow),
                         onClick = { onNavigateRoute("tab_stu_attendance") },
                         modifier = Modifier.weight(1f)
                     )
@@ -138,7 +142,7 @@ fun StudentDashboardScreen(
                         value = "$${String.format(Locale.US, "%.0f", pendingFee)}",
                         subtitle = if (pendingFee == 0.0) "All cleared" else "Balance due",
                         icon = Icons.Filled.AttachMoney,
-                        gradientColors = listOf(if (pendingFee > 0) campus.warning else SecondaryBlue, Color(0xFF4783F5)),
+                        gradientColors = if (pendingFee > 0) listOf(ChampagneGold, Color(0xFFEA580C)) else listOf(SecondaryBlue, SkyGlow),
                         onClick = { onNavigateRoute("tab_stu_fees") },
                         modifier = Modifier.weight(1f)
                     )
@@ -158,7 +162,7 @@ fun StudentDashboardScreen(
                         value = upcomingExam?.startDate ?: "TBD",
                         subtitle = upcomingExam?.name ?: "None scheduled",
                         icon = Icons.Filled.Event,
-                        gradientColors = listOf(DeepNavy, Color(0xFF283C6E)),
+                        gradientColors = listOf(Color(0xFF1A2957), PrimaryPurple),
                         onClick = { onNavigateRoute("tab_stu_results") },
                         modifier = Modifier.weight(1f)
                     )
@@ -170,13 +174,13 @@ fun StudentDashboardScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader("Student Services")
                 val tiles = listOf(
-                    Triple("My Attendance", Icons.Filled.FactCheck, campus.success to "tab_stu_attendance"),
+                    Triple("My Attendance", Icons.Filled.FactCheck, MintGlow to "tab_stu_attendance"),
                     Triple("My Fees", Icons.Filled.AttachMoney, PrimaryPurple to "tab_stu_fees"),
                     Triple("My Results", Icons.AutoMirrored.Filled.Assignment, SecondaryBlue to "tab_stu_results"),
                     Triple("Admit Card", Icons.Filled.Badge, RoyalPurple to "tab_stu_results"),
-                    Triple("Holiday List", Icons.Filled.CalendarMonth, campus.warning to "holidays"),
+                    Triple("Holiday List", Icons.Filled.CalendarMonth, ChampagneGold to "holidays"),
                     Triple("Notifications", Icons.Filled.Notifications, PrimaryPurple to "open_notifications"),
-                    Triple("Messages", Icons.AutoMirrored.Filled.Chat, SecondaryBlue to "messages"),
+                    Triple("Messages", Icons.AutoMirrored.Filled.Chat, SkyGlow to "messages"),
                     Triple("Birthday Cards", Icons.Filled.Cake, RoyalPurple to "stu_birthdays")
                 )
                 tiles.chunked(2).forEach { row ->
@@ -363,8 +367,8 @@ fun StudentFeesSelfScreen(state: SchoolAppState) {
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatKpiCard("Paid Fees", "$${String.format(Locale.US, "%.0f", totalPaid)}", "${myFees.size} receipts", Icons.Filled.AttachMoney, listOf(campus.success, Color(0xFF14855B)), modifier = Modifier.weight(1f))
-                StatKpiCard("Pending Dues", "$${String.format(Locale.US, "%.0f", totalDue)}", if (totalDue == 0.0) "Cleared" else "Action needed", Icons.Filled.PictureAsPdf, listOf(if (totalDue > 0) campus.warning else SecondaryBlue, Color(0xFF4783F5)), modifier = Modifier.weight(1f))
+                StatKpiCard("Paid Fees", "$${String.format(Locale.US, "%.0f", totalPaid)}", "${myFees.size} receipts", Icons.Filled.AttachMoney, listOf(campus.success, MintGlow), modifier = Modifier.weight(1f))
+                StatKpiCard("Pending Dues", "$${String.format(Locale.US, "%.0f", totalDue)}", if (totalDue == 0.0) "Cleared" else "Action needed", Icons.Filled.PictureAsPdf, if (totalDue > 0) listOf(ChampagneGold, Color(0xFFEA580C)) else listOf(SecondaryBlue, SkyGlow), modifier = Modifier.weight(1f))
             }
         }
 
@@ -474,16 +478,13 @@ fun StudentProfileSelfScreen(
         }
 
         item {
-            Button(
+            ClayPillButton(
+                text = "Sign Out",
+                icon = Icons.Filled.Logout,
                 onClick = onLogout,
-                colors = ButtonDefaults.buttonColors(containerColor = campus.danger),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("logout_button")
-            ) {
-                Icon(Icons.Filled.Logout, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Sign Out", fontWeight = FontWeight.Bold)
-            }
+                gradientColors = listOf(campus.danger, Color(0xFFB83245)),
+                modifier = Modifier.fillMaxWidth().testTag("logout_button")
+            )
         }
     }
 }

@@ -24,7 +24,9 @@ data class CampusSemanticColors(
     val cardBackground: Color,
     val cardBorder: Color,
     val textPrimary: Color,
-    val textSecondary: Color
+    val textSecondary: Color,
+    val glassHighlight: Color,
+    val clayShadow: Color
 )
 
 val LocalCampusColors = staticCompositionLocalOf {
@@ -39,15 +41,17 @@ val LocalCampusColors = staticCompositionLocalOf {
         cardBackground = LightCard,
         cardBorder = LightBorder,
         textPrimary = LightTextPrimary,
-        textSecondary = LightTextSecondary
+        textSecondary = LightTextSecondary,
+        glassHighlight = Color.White,
+        clayShadow = LightClayShadow
     )
 }
 
 private val CampusShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(26.dp)
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable
@@ -60,17 +64,17 @@ fun CampusPulseTheme(
         darkColorScheme(
             primary = accentPrimary,
             onPrimary = Color.White,
-            primaryContainer = Color(0xFF2D2766),
-            onPrimaryContainer = Color(0xFFE7E4FF),
+            primaryContainer = Color(0xFF282468),
+            onPrimaryContainer = Color(0xFFEBE8FF),
             secondary = SecondaryBlue,
             onSecondary = Color.White,
-            secondaryContainer = Color(0xFF1A346B),
-            onSecondaryContainer = Color(0xFFD8E4FF),
+            secondaryContainer = Color(0xFF152E66),
+            onSecondaryContainer = Color(0xFFD8E7FF),
             tertiary = RoyalPurple,
             onTertiary = Color.White,
             background = DarkBackground,
             onBackground = DarkTextPrimary,
-            surface = DarkCard,
+            surface = Color(0xFF111A36),
             onSurface = DarkTextPrimary,
             surfaceVariant = DarkSurfaceVariant,
             onSurfaceVariant = DarkTextSecondary,
@@ -82,17 +86,17 @@ fun CampusPulseTheme(
         lightColorScheme(
             primary = accentPrimary,
             onPrimary = Color.White,
-            primaryContainer = Color(0xFFECE9FF),
+            primaryContainer = Color(0xFFECEBFF),
             onPrimaryContainer = DeepNavy,
             secondary = SecondaryBlue,
             onSecondary = Color.White,
-            secondaryContainer = Color(0xFFE2ECFF),
+            secondaryContainer = Color(0xFFE0ECFF),
             onSecondaryContainer = DeepNavy,
             tertiary = RoyalPurple,
             onTertiary = Color.White,
             background = LightBackground,
             onBackground = LightTextPrimary,
-            surface = LightCard,
+            surface = Color(0xFFFCFDFE),
             onSurface = LightTextPrimary,
             surfaceVariant = LightSurfaceVariant,
             onSurfaceVariant = LightTextSecondary,
@@ -114,7 +118,9 @@ fun CampusPulseTheme(
             cardBackground = DarkCard,
             cardBorder = DarkBorder,
             textPrimary = DarkTextPrimary,
-            textSecondary = DarkTextSecondary
+            textSecondary = DarkTextSecondary,
+            glassHighlight = Color(0xFF7CA4FF),
+            clayShadow = DarkClayShadow
         )
     } else {
         CampusSemanticColors(
@@ -128,7 +134,9 @@ fun CampusPulseTheme(
             cardBackground = LightCard,
             cardBorder = LightBorder,
             textPrimary = LightTextPrimary,
-            textSecondary = LightTextSecondary
+            textSecondary = LightTextSecondary,
+            glassHighlight = Color.White,
+            clayShadow = LightClayShadow
         )
     }
 

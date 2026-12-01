@@ -57,6 +57,7 @@ import com.example.R
 import com.example.data.local.BrandingEntity
 import com.example.data.model.SyncStatus
 import com.example.ui.components.CampusCard
+import com.example.ui.components.ClayPillButton
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.StatusPill
 import com.example.ui.components.SubScreenHeader
@@ -327,16 +328,13 @@ fun SyncAndSettingsScreen(
             }
 
             item {
-                Button(
+                ClayPillButton(
+                    text = "Sign Out",
+                    icon = Icons.Filled.Logout,
                     onClick = onLogout,
-                    colors = ButtonDefaults.buttonColors(containerColor = campus.danger),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("logout_button")
-                ) {
-                    Icon(Icons.Filled.Logout, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Sign Out", fontWeight = FontWeight.Bold)
-                }
+                    gradientColors = listOf(campus.danger, Color(0xFFB83245)),
+                    modifier = Modifier.fillMaxWidth().testTag("logout_button")
+                )
             }
         }
     }

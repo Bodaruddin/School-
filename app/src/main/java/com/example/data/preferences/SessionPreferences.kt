@@ -19,7 +19,8 @@ data class AppSessionPreferences(
     val rememberedIdentifier: String = "",
     val darkMode: Boolean = false,
     val offlineModeOverride: Boolean = false,
-    val lastSyncedAt: Long = 0L
+    val lastSyncedAt: Long = 0L,
+    val managedClassesCsv: String? = null
 )
 
 class SessionPreferences(private val context: Context) {
@@ -30,6 +31,7 @@ class SessionPreferences(private val context: Context) {
         val DARK_MODE = booleanPreferencesKey("dark_mode")
         val OFFLINE_OVERRIDE = booleanPreferencesKey("offline_mode_override")
         val LAST_SYNCED_AT = longPreferencesKey("last_synced_at")
+        val MANAGED_CLASSES_CSV = stringPreferencesKey("managed_classes_csv")
     }
 
     val preferencesFlow: Flow<AppSessionPreferences> = context.sessionDataStore.data.map { prefs ->
@@ -39,7 +41,8 @@ class SessionPreferences(private val context: Context) {
             rememberedIdentifier = prefs[Keys.REMEMBERED_IDENTIFIER] ?: "",
             darkMode = prefs[Keys.DARK_MODE] ?: false,
             offlineModeOverride = prefs[Keys.OFFLINE_OVERRIDE] ?: false,
-            lastSyncedAt = prefs[Keys.LAST_SYNCED_AT] ?: 0L
+            lastSyncedAt = prefs[Keys.LAST_SYNCED_AT] ?: 0L,
+            managedClassesCsv = prefs[Keys.MANAGED_CLASSES_CSV]
         )
     }
 
@@ -76,6 +79,12 @@ class SessionPreferences(private val context: Context) {
     suspend fun updateLastSyncedAt(timestamp: Long) {
         context.sessionDataStore.edit { prefs ->
             prefs[Keys.LAST_SYNCED_AT] = timestamp
+        }
+    }
+
+    suspend fun saveManagedClasses(classes: List<String>) {
+        context.sessionDataStore.edit { prefs ->
+            prefs[Keys.MANAGED_CLASSES_CSV] = classes.joinToString("|")
         }
     }
 }

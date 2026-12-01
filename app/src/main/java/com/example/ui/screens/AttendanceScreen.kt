@@ -83,6 +83,7 @@ import com.example.data.model.UserRole
 import com.example.data.repository.SchoolRepository
 import com.example.ui.components.AvatarView
 import com.example.ui.components.CampusCard
+import com.example.ui.components.CampusPageHeader
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.PdfReadyDialog
 import com.example.ui.components.StatusPill
@@ -102,6 +103,7 @@ fun AttendanceManagementScreen(
     initialTab: Int = 0,
     canTakeAttendance: Boolean,
     assignedClassesOnly: Set<String>? = null,
+    onBack: (() -> Unit)? = null,
     onCheckHoliday: suspend (String) -> String?,
     onSaveStudentAttendance: (String, List<Pair<StudentEntity, AttendanceStatus>>) -> Unit,
     onTeacherFaceCheckIn: (TeacherEntity, Boolean, Boolean) -> Unit,
@@ -114,6 +116,14 @@ fun AttendanceManagementScreen(
     var generatedPdf by remember { mutableStateOf<Pair<String, File>?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        CampusPageHeader(
+            title = when {
+                onBack != null && initialTab == 1 -> "Face Recognition"
+                onBack != null && initialTab == 2 -> "Attendance Reports"
+                else -> "Attendance"
+            },
+            onBack = onBack
+        )
         TabRow(selectedTabIndex = selectedTab) {
             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Students") })
             Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Face Scan") })

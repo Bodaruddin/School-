@@ -2,15 +2,23 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -26,15 +34,14 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,9 +51,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,11 +66,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.StudentEntity
 import com.example.data.model.TeacherPermissionKey
 import com.example.data.model.UserRole
+import com.example.ui.components.CampusLuminousBackdrop
 import com.example.ui.components.NotificationsBottomSheet
 import com.example.ui.components.PdfReadyDialog
 import com.example.ui.theme.CampusPulseTheme
 import com.example.ui.theme.LocalCampusColors
 import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.RoyalPurple
+import com.example.ui.theme.SkyGlow
 import com.example.ui.viewmodel.SchoolAppState
 import com.example.ui.viewmodel.SchoolViewModel
 import java.io.File
@@ -194,63 +209,123 @@ private fun AuthenticatedShell(
         state.activeTeacher?.assignedClassesCsv?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }?.toSet()
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 840.dp
+    CampusLuminousBackdrop {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useRail = maxWidth >= 840.dp
 
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            contentWindowInsets = WindowInsets.navigationBars,
-            bottomBar = {
-                if (!useRail && subRoute == null && teacherSelectedStudent == null) {
-                    NavigationBar(
-                        containerColor = campus.cardBackground,
-                        tonalElevation = 4.dp,
-                        windowInsets = WindowInsets.navigationBars
-                    ) {
-                        tabs.forEachIndexed { idx, tab ->
-                            val selected = selectedTabIdx == idx
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { selectedTabIdx = idx; subRoute = null },
-                                icon = {
-                                    BadgedBox(badge = {
-                                        if (tab.badgeCount > 0) {
-                                            Badge(containerColor = campus.danger, contentColor = Color.White) {
-                                                Text(tab.badgeCount.toString())
-                                            }
+            Scaffold(
+                containerColor = Color.Transparent,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    if (!useRail && subRoute == null && teacherSelectedStudent == null) {
+                        val dockShape = RoundedCornerShape(28.dp)
+                        val dockTop = if (campus.isDark) Color(0xE0213060) else Color(0xFAFFFFFF)
+                        val dockBottom = if (campus.isDark) Color(0xD40D1530) else Color(0xEBE3ECFF)
+                        val dockGlow = if (campus.isDark) PrimaryPurple.copy(alpha = 0.42f) else campus.clayShadow.copy(alpha = 0.55f)
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .shadow(18.dp, dockShape, ambientColor = dockGlow, spotColor = dockGlow),
+                                shape = dockShape,
+                                color = Color.Transparent,
+                                border = BorderStroke(
+                                    1.35.dp,
+                                    Brush.linearGradient(
+                                        if (campus.isDark) {
+                                            listOf(Color.White.copy(alpha = 0.42f), SkyGlow.copy(alpha = 0.36f), PrimaryPurple.copy(alpha = 0.38f))
+                                        } else {
+                                            listOf(Color.White, SkyGlow.copy(alpha = 0.40f), Color.White)
                                         }
-                                    }) {
-                                        Icon(tab.icon, contentDescription = tab.label)
-                                    }
-                                },
-                                label = {
-                                    Text(
-                                        tab.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
                                     )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = PrimaryPurple,
-                                    selectedTextColor = PrimaryPurple,
-                                    indicatorColor = PrimaryPurple.copy(alpha = 0.14f),
-                                    unselectedIconColor = campus.textSecondary,
-                                    unselectedTextColor = campus.textSecondary
                                 )
-                            )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Brush.linearGradient(listOf(dockTop, dockBottom)))
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    tabs.forEachIndexed { idx, tab ->
+                                        val selected = selectedTabIdx == idx
+                                        val itemShape = RoundedCornerShape(20.dp)
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .minimumInteractiveComponentSize()
+                                                .then(
+                                                    if (selected) {
+                                                        Modifier.shadow(8.dp, itemShape, ambientColor = PrimaryPurple, spotColor = RoyalPurple)
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                                .clip(itemShape)
+                                                .then(
+                                                    if (selected) {
+                                                        Modifier.background(
+                                                            Brush.linearGradient(
+                                                                listOf(
+                                                                    lerp(PrimaryPurple, Color.White, 0.20f),
+                                                                    PrimaryPurple,
+                                                                    RoyalPurple
+                                                                )
+                                                            )
+                                                        )
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                                .clickable { selectedTabIdx = idx; subRoute = null }
+                                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            BadgedBox(badge = {
+                                                if (tab.badgeCount > 0) {
+                                                    Badge(containerColor = campus.danger, contentColor = Color.White) {
+                                                        Text(tab.badgeCount.toString())
+                                                    }
+                                                }
+                                            }) {
+                                                Icon(
+                                                    imageVector = tab.icon,
+                                                    contentDescription = tab.label,
+                                                    tint = if (selected) Color.White else campus.textSecondary,
+                                                    modifier = Modifier.size(21.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = tab.label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) Color.White else campus.textSecondary,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .statusBarsPadding()
-            ) {
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .statusBarsPadding()
+                ) {
                 if (useRail) {
                     NavigationRail(containerColor = campus.cardBackground) {
                         tabs.forEachIndexed { idx, tab ->
@@ -389,6 +464,7 @@ private fun AuthenticatedShell(
             }
         }
     }
+    }
 
     if (showNotifications) {
         NotificationsBottomSheet(
@@ -422,8 +498,18 @@ private fun SubRouteContent(
             openAddImmediately = openAddTeacherTrigger,
             onConsumeAddFlag = onConsumeTeacherAdd,
             onBack = onBack,
+            onOpenClassManagement = { onNavigateRoute("class_management") },
             onSaveTeacher = viewModel::saveTeacher,
             onDeleteTeacher = viewModel::deleteTeacher
+        )
+        "class_management" -> ClassManagementScreen(
+            state = state,
+            onBack = onBack,
+            onAddClass = viewModel::addManagedClass,
+            onRenameClass = viewModel::renameManagedClass,
+            onDeleteClass = viewModel::deleteManagedClass,
+            onSaveTeacher = viewModel::saveTeacher,
+            onNavigateAddStudent = { onNavigateRoute("add_student") }
         )
         "exams", "results", "marks_entry" -> ExamsAndResultsScreen(
             state = state,
@@ -441,54 +527,46 @@ private fun SubRouteContent(
             onTogglePublish = viewModel::togglePublishExam,
             onSaveMarks = viewModel::saveExamMarks
         )
-        "collect_fee", "add_expense", "finance_reports" -> Column(modifier = Modifier.fillMaxSize()) {
-            com.example.ui.components.SubScreenHeader(
-                title = when (route) {
-                    "add_expense" -> "Campus Expenses"
-                    "finance_reports" -> "Financial Reports"
-                    else -> "Fee Collection"
-                },
-                onBack = onBack
-            )
-            FinanceManagementScreen(
-                state = state,
-                initialTab = when (route) {
-                    "add_expense" -> 2
-                    "finance_reports" -> 3
-                    else -> 0
-                },
-                onCollectFee = { stu, ft, total, disc, paid, method, rem, cb ->
-                    viewModel.collectFee(stu, ft, total, disc, paid, method, rem, cb)
-                },
-                onSaveFeeType = viewModel::saveFeeType,
-                onSaveExpense = viewModel::saveExpense,
-                onDeleteExpense = viewModel::deleteExpense,
-                onShowMessage = viewModel::showMessage
-            )
-        }
-        "face_scan", "att_calendar" -> Column(modifier = Modifier.fillMaxSize()) {
-            com.example.ui.components.SubScreenHeader(
-                title = if (route == "face_scan") "Face Recognition Attendance" else "Attendance Reports",
-                onBack = onBack
-            )
-            AttendanceManagementScreen(
-                state = state,
-                initialTab = if (route == "face_scan") 1 else 2,
-                canTakeAttendance = viewModel.hasPermission(TeacherPermissionKey.TAKE_ATTENDANCE),
-                assignedClassesOnly = if (role == UserRole.TEACHER) teacherAssignedClasses else null,
-                onCheckHoliday = viewModel::getHolidayNameForDate,
-                onSaveStudentAttendance = viewModel::saveStudentAttendanceBatch,
-                onTeacherFaceCheckIn = { t, out, consent -> viewModel.recordTeacherFaceCheckIn(t, out, consent) },
-                onRequestLeave = viewModel::requestTeacherLeave,
-                onUpdateLeaveStatus = viewModel::updateTeacherLeaveStatus
-            )
-        }
+        "collect_fee", "add_expense", "finance_reports" -> FinanceManagementScreen(
+            state = state,
+            initialTab = when (route) {
+                "add_expense" -> 4
+                "finance_reports" -> 0
+                else -> 2
+            },
+            onBack = onBack,
+            onCollectFee = { stu, ft, total, disc, paid, method, rem, cb ->
+                viewModel.collectFee(stu, ft, total, disc, paid, method, rem, cb)
+            },
+            onSaveFeeType = viewModel::saveFeeType,
+            onSaveExpense = viewModel::saveExpense,
+            onDeleteExpense = viewModel::deleteExpense,
+            onShowMessage = viewModel::showMessage
+        )
+        "face_scan", "att_calendar" -> AttendanceManagementScreen(
+            state = state,
+            initialTab = if (route == "face_scan") 1 else 2,
+            canTakeAttendance = viewModel.hasPermission(TeacherPermissionKey.TAKE_ATTENDANCE),
+            assignedClassesOnly = if (role == UserRole.TEACHER) teacherAssignedClasses else null,
+            onBack = onBack,
+            onCheckHoliday = viewModel::getHolidayNameForDate,
+            onSaveStudentAttendance = viewModel::saveStudentAttendanceBatch,
+            onTeacherFaceCheckIn = { t, out, consent -> viewModel.recordTeacherFaceCheckIn(t, out, consent) },
+            onRequestLeave = viewModel::requestTeacherLeave,
+            onUpdateLeaveStatus = viewModel::updateTeacherLeaveStatus
+        )
         "promote" -> StudentPromotionScreen(
             state = state,
             onBack = onBack,
-            onPromote = viewModel::promoteStudents
+            onPromote = viewModel::promoteStudents,
+            onSaveTeacher = viewModel::saveTeacher
         )
-        "alumni" -> AlumniDirectoryScreen(state = state, onBack = onBack)
+        "alumni" -> AlumniDirectoryScreen(
+            state = state,
+            onBack = onBack,
+            onOpenPromote = { onNavigateRoute("promote") },
+            onShowMessage = viewModel::showMessage
+        )
         "branding" -> BrandingSettingsScreen(
             state = state,
             onBack = onBack,

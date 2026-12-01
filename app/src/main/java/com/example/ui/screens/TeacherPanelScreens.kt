@@ -69,11 +69,14 @@ import com.example.ui.components.QuickActionSquareTile
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatKpiCard
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.DeepNavy
 import com.example.ui.theme.LocalCampusColors
+import com.example.ui.theme.MintGlow
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.RoyalPurple
 import com.example.ui.theme.SecondaryBlue
+import com.example.ui.theme.SkyGlow
 import com.example.ui.viewmodel.SchoolAppState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -190,7 +193,7 @@ fun TeacherDashboardScreen(
                         value = myStudents.size.toString(),
                         subtitle = "Active in classes",
                         icon = Icons.Filled.Groups,
-                        gradientColors = listOf(SecondaryBlue, Color(0xFF4783F5)),
+                        gradientColors = listOf(SecondaryBlue, SkyGlow),
                         onClick = { onNavigateRoute("tab_classes") },
                         modifier = Modifier.weight(1f)
                     )
@@ -201,7 +204,7 @@ fun TeacherDashboardScreen(
                         value = "$attPct%",
                         subtitle = "${todaysAtt.size} marked today",
                         icon = Icons.Filled.FactCheck,
-                        gradientColors = listOf(campus.success, Color(0xFF14855B)),
+                        gradientColors = listOf(campus.success, MintGlow),
                         onClick = { onNavigateRoute("tab_attendance") },
                         modifier = Modifier.weight(1f)
                     )
@@ -210,7 +213,7 @@ fun TeacherDashboardScreen(
                         value = pendingMarks.toString(),
                         subtitle = "Entries remaining",
                         icon = Icons.Filled.PendingActions,
-                        gradientColors = listOf(DeepNavy, Color(0xFF283C6E)),
+                        gradientColors = listOf(Color(0xFF1A2957), PrimaryPurple),
                         onClick = { if (hasPermission(TeacherPermissionKey.ENTER_MARKS)) onNavigateRoute("marks_entry") },
                         modifier = Modifier.weight(1f)
                     )
@@ -226,21 +229,21 @@ fun TeacherDashboardScreen(
                     if (hasPermission(TeacherPermissionKey.ENTER_MARKS)) add(Triple("Enter Marks", Icons.Filled.EditNote, SecondaryBlue to "marks_entry"))
                     if (hasPermission(TeacherPermissionKey.CREATE_EXAMS)) add(Triple("Exams & Marks", Icons.AutoMirrored.Filled.Assignment, RoyalPurple to "exams"))
                     if (hasPermission(TeacherPermissionKey.COLLECT_FEES)) add(Triple("Collect Fee", Icons.Filled.AttachMoney, campus.success to "collect_fee"))
-                    if (hasPermission(TeacherPermissionKey.PROMOTE_STUDENTS)) add(Triple("Promote Students", Icons.Filled.TrendingUp, SecondaryBlue to "promote"))
+                    if (hasPermission(TeacherPermissionKey.PROMOTE_STUDENTS)) add(Triple("Promote Students", Icons.Filled.TrendingUp, SkyGlow to "promote"))
                     if (hasPermission(TeacherPermissionKey.SEND_MESSAGES)) add(Triple("Send Message", Icons.AutoMirrored.Filled.Chat, SecondaryBlue to "tab_messages"))
-                    add(Triple("Attendance Report", Icons.Filled.FactCheck, campus.success to "att_calendar"))
+                    add(Triple("Attendance Report", Icons.Filled.FactCheck, MintGlow to "att_calendar"))
                     add(Triple("Face Check-In", Icons.Filled.Face, PrimaryPurple to "face_scan"))
-                    add(Triple("Holiday List", Icons.Filled.CalendarMonth, campus.warning to "holidays"))
+                    add(Triple("Holiday List", Icons.Filled.CalendarMonth, ChampagneGold to "holidays"))
                     add(Triple("Birthday Studio", Icons.Filled.Cake, RoyalPurple to "birthdays"))
                     if (hasPermission(TeacherPermissionKey.VIEW_FINANCIAL_REPORTS)) {
                         add(Triple("Salary & Finance", Icons.Filled.Payments, campus.success to "finance_reports"))
                     }
-                    add(Triple("Sync & Settings", Icons.Filled.Settings, DeepNavy to "sync_audit"))
+                    add(Triple("Sync & Settings", Icons.Filled.Settings, Color(0xFF1F3066) to "sync_audit"))
                     add(
                         Triple(
                             if (state.isDarkTheme) "Light Theme" else "Dark Theme",
                             if (state.isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                            PrimaryPurple to "toggle_theme"
+                            ChampagneGold to "toggle_theme"
                         )
                     )
                     add(Triple("Sign Out", Icons.AutoMirrored.Filled.Logout, campus.danger to "logout"))
