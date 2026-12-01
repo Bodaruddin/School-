@@ -1,0 +1,6 @@
+{
+  "name": "CampusPulse",
+  "description": "Mobile school management app with Admin, Teacher, and Student panels, attendance, fees, exams, and offline sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
